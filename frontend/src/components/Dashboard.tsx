@@ -1,179 +1,461 @@
-import React, { useState, useEffect } from 'react';
+
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiRequest } from '../utils/api';
 
 interface DashboardProps {
-  user: { id: string; username: string; totalCredits: number };
+  user: {
+    id: string;
+    username: string;
+    totalCredits: number;
+  };
   onLogout: () => void;
   onSelectPost: (postId: string) => void;
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ user, onLogout, onSelectPost }) => {
-  const [posts, setPosts] = useState<any[]>([]);
+interface Post {
+  _id: string;
+  title: string;
+  body: string;
+  author?: {
+    username?: string;
+    totalCredits?: number;
+  } | null;
+}
+
+const getInitials = (name: string) =>
+  name
+    .split(/[_\s]+/)
+    .filter(Boolean)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .slice(0, 2)
+    .join('') || '?';
+
+const getAvatarColor = (name: string) => {
+  const colors = [
+    'var(--secondary)',
+    'var(--accent)',
+    'var(--soft)',
+    'var(--bg)',
+  ];
+
+  const hash = Array.from(name).reduce(
+    (sum, char) => sum + char.charCodeAt(0),
+    0
+  );
+
+  return colors[hash % colors.length];
+};
+
+const getErrorMessage = (error: unknown) =>
+  error instanceof Error
+    ? error.message
+    : 'Something went wrong. Please try again.';
+
+const WelcomeDoodle = () => (
+  <svg
+    viewBox="0 0 180 140"
+    className="dash-welcome-doodle"
+    aria-hidden="true"
+    fill="none"
+  >
+    <g
+      stroke="var(--ink)"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <g transform="rotate(-9 65 55)">
+        <path
+          d="M23 24 H108 Q120 24 120 36 V75
+             Q120 87 108 87 H60 L37 105 V87
+             H23 Q11 87 11 75 V36 Q11 24 23 24Z"
+          fill="var(--secondary)"
+        />
+        <circle cx="39" cy="55" r="4" fill="var(--ink)" />
+        <circle cx="65" cy="55" r="4" fill="var(--ink)" />
+        <circle cx="91" cy="55" r="4" fill="var(--ink)" />
+      </g>
+
+      <g transform="rotate(10 125 100)">
+        <path
+          d="M98 76 H153 Q164 76 164 87 V111
+             Q164 122 153 122 H144 L144 134
+             L127 122 H98 Q87 122 87 111 V87
+             Q87 76 98 76Z"
+          fill="var(--accent)"
+        />
+        <path d="M110 99 Q125 116 141 99" />
+        <path d="M110 91 V93 M141 91 V93" />
+      </g>
+
+      <path
+        d="M148 8 L152 20 L164 24 L152 28
+           L148 40 L144 28 L132 24 L144 20Z"
+        fill="var(--accent)"
+      />
+
+      <path d="M23 119 L29 127 M13 128 L22 134" />
+      <path d="M165 49 V61 M159 55 H171" />
+    </g>
+  </svg>
+);
+
+export const Dashboard: React.FC<DashboardProps> = ({
+  user,
+  onLogout,
+  onSelectPost,
+}) => {
+  const [posts, setPosts] = useState<Post[]>([]);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [error, setError] = useState('');
+  const [feedError, setFeedError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPublishing, setIsPublishing] = useState(false);
 
-  const fetchPosts = async () => {
+  const fetchPosts = useCallback(async () => {
+    setIsLoading(true);
+    setFeedError('');
+
     try {
       const data = await apiRequest('/forum/posts');
       setPosts(data);
-    } catch (err: any) {
-      console.error(err.message);
+    } catch (err: unknown) {
+      setFeedError(getErrorMessage(err));
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchPosts();
-  }, []);
+    void fetchPosts();
+  }, [fetchPosts]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isPublishing) return;
+
     setError('');
+
+    if (!title.trim() || !body.trim()) {
+      setError('Please add a title and some details.');
+      return;
+    }
+
+    setIsPublishing(true);
+
     try {
       await apiRequest('/forum/posts', {
         method: 'POST',
-        body: JSON.stringify({ title, body }),
+        body: JSON.stringify({
+          title: title.trim(),
+          body: body.trim(),
+        }),
       });
+
       setTitle('');
       setBody('');
-      fetchPosts();
-    } catch (err: any) {
-      setError(err.message);
+
+      await fetchPosts();
+    } catch (err: unknown) {
+      setError(getErrorMessage(err));
+    } finally {
+      setIsPublishing(false);
     }
   };
 
-  const getInitials = (name: string) =>
-    name
-      .split(/[_\s]/)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .slice(0, 2)
-      .join('');
-
-  const avatarColors = [
-    { bg: '#EAF3DE', color: '#3B6D11' },
-    { bg: '#E6F1FB', color: '#185FA5' },
-    { bg: '#FAEEDA', color: '#854F0B' },
-    { bg: '#FBEAF0', color: '#993556' },
-    { bg: '#E1F5EE', color: '#0F6E56' },
-  ];
-
-  const getAvatarColor = (name: string) =>
-    avatarColors[name.charCodeAt(0) % avatarColors.length];
+  const displayName = user.username || 'friend';
 
   return (
-    <div className="dash-page">
+    <main className="dash-page">
 
-      {/* Top bar */}
-      <div className="dash-topbar">
-        <div className="dash-topbar-left">
-          <div
-            className="dash-avatar"
-            style={{
-              background: getAvatarColor(user.username).bg,
-              color: getAvatarColor(user.username).color,
-            }}
-          >
-            {getInitials(user.username)}
+      {/* Welcome section */}
+      <section className="dash-welcome">
+        <div className="dash-welcome-content">
+          <div className="dash-eyebrow">
+            <span aria-hidden="true">✳</span>
+            Your little corner of the internet
           </div>
-          <div>
-            <div className="dash-username">{user.username}</div>
-            <div className="dash-credits-row">
-              <span className="dash-credit-badge">{user.totalCredits} credits</span>
-              <span className="dash-credits-label">thread earnings</span>
+
+          <h1 className="dash-welcome-heading">
+            Hey, {displayName}!
+          </h1>
+
+          <p className="dash-welcome-description">
+            Good conversations start with a little curiosity.
+          </p>
+        </div>
+
+        <WelcomeDoodle />
+
+        <div className="dash-profile-strip">
+          <div className="dash-topbar-left">
+            <div
+              className="dash-avatar"
+              style={{
+                background: getAvatarColor(displayName),
+                color: 'var(--ink)',
+              }}
+            >
+              {getInitials(displayName)}
+            </div>
+
+            <div className="dash-profile-info">
+              <div className="dash-username">
+                {displayName}
+              </div>
+
+              <div className="dash-credits-row">
+                <span className="dash-credit-badge">
+                  ✦ {user.totalCredits ?? 0} credits
+                </span>
+                <span className="dash-credits-label">
+                  Thread earnings
+                </span>
+              </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            className="dash-logout-btn"
+            onClick={onLogout}
+          >
+            Sign out
+            <span aria-hidden="true">↗</span>
+          </button>
         </div>
-        <button className="dash-logout-btn" onClick={onLogout}>
-          Sign out
-        </button>
-      </div>
+      </section>
 
       {/* Main layout */}
       <div className="dash-layout">
 
-        {/* Left: New thread form */}
-        <div className="dash-panel">
-          <div className="dash-panel-title">New thread</div>
+        {/* Thread composer */}
+        <aside className="dash-panel">
+          <div className="dash-composer-heading">
+            <div className="dash-composer-icon" aria-hidden="true">
+              <svg
+                width="23"
+                height="23"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 20H21" />
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z" />
+              </svg>
+            </div>
 
-          {error && <p className="dash-error-msg">{error}</p>}
+            <h2 className="dash-panel-title">
+              Start a thread
+            </h2>
+
+            <p className="dash-panel-description">
+              Share a thought, ask a question, or just say hello.
+            </p>
+          </div>
+
+          {error && (
+            <p className="dash-error-msg" role="alert">
+              {error}
+            </p>
+          )}
 
           <form onSubmit={handleCreatePost}>
             <div className="dash-field">
-              <label className="dash-field-label">Title</label>
+              <label
+                htmlFor="thread-title"
+                className="dash-field-label"
+              >
+                Title
+              </label>
+
               <input
+                id="thread-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
+                disabled={isPublishing}
                 placeholder="What's on your mind?"
                 className="dash-input"
               />
             </div>
+
             <div className="dash-field">
-              <label className="dash-field-label">Details</label>
+              <label
+                htmlFor="thread-body"
+                className="dash-field-label"
+              >
+                Details
+              </label>
+
               <textarea
+                id="thread-body"
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 required
-                rows={5}
-                placeholder="Add context, background, or questions..."
+                disabled={isPublishing}
+                rows={6}
+                placeholder="Tell us a little more..."
                 className="dash-input dash-textarea"
               />
             </div>
 
             <hr className="dash-divider" />
 
-            <button type="submit" className="dash-publish-btn">
-              Publish thread
+            <button
+              type="submit"
+              className="dash-publish-btn"
+              disabled={
+                isPublishing ||
+                !title.trim() ||
+                !body.trim()
+              }
+            >
+              {isPublishing ? 'Publishing...' : 'Publish thread'}
+              <span aria-hidden="true">↗</span>
             </button>
           </form>
-        </div>
 
-        {/* Right: Feed */}
-        <div className="dash-feed-col">
-          <div className="dash-feed-header">
-            <span className="dash-feed-title">Active discussions</span>
-            <span className="dash-feed-count">
-              {posts.length} {posts.length === 1 ? 'thread' : 'threads'}
-            </span>
+          <div className="dash-composer-note">
+            <span aria-hidden="true">♡</span>
+            Be kind. Stay curious.
           </div>
+        </aside>
 
-          {posts.length === 0 ? (
+        {/* Discussion feed */}
+        <section
+          className="dash-feed-col"
+          aria-labelledby="discussion-feed-heading"
+          aria-busy={isLoading}
+        >
+          <header className="dash-feed-header">
+            <div>
+              <div className="dash-feed-eyebrow">
+                THE COMMUNITY BOARD
+              </div>
+
+              <h2
+                id="discussion-feed-heading"
+                className="dash-feed-title"
+              >
+                The conversation
+                <span aria-hidden="true"> ✳</span>
+              </h2>
+            </div>
+
+            {!isLoading && !feedError && (
+              <span className="dash-feed-count">
+                {posts.length}{' '}
+                {posts.length === 1 ? 'thread' : 'threads'}
+              </span>
+            )}
+          </header>
+
+          {isLoading ? (
+            <div
+              className="dash-empty-state"
+              role="status"
+            >
+              <span className="dash-state-icon" aria-hidden="true">
+                ✳
+              </span>
+              <p>Loading conversations...</p>
+            </div>
+          ) : feedError ? (
+            <div className="dash-empty-state" role="alert">
+              <span className="dash-state-icon" aria-hidden="true">
+                !
+              </span>
+
+              <p>{feedError}</p>
+
+              <button
+                type="button"
+                className="dash-retry-btn"
+                onClick={() => void fetchPosts()}
+              >
+                Try again
+              </button>
+            </div>
+          ) : posts.length === 0 ? (
             <div className="dash-empty-state">
-              No threads yet — start the first discussion.
+              <span className="dash-state-icon" aria-hidden="true">
+                ♡
+              </span>
+
+              <h3>It's a little quiet here.</h3>
+              <p>Start the first conversation!</p>
             </div>
           ) : (
-            posts.map((post) => {
-              const authorName = post.author?.username || 'anonymous';
-              const ac = getAvatarColor(authorName);
-              return (
-                <div
-                  key={post._id}
-                  className="dash-post-card"
-                  onClick={() => onSelectPost(post._id)}
-                >
-                  <div className="dash-post-title">{post.title}</div>
-                  <div className="dash-post-body">{post.body}</div>
-                  <div className="dash-post-meta">
-                    <div className="dash-post-author">
-                      <div
-                        className="dash-mini-avatar"
-                        style={{ background: ac.bg, color: ac.color }}
-                      >
-                        {getInitials(authorName)}
+            <div className="dash-feed-list">
+              {posts.map((post) => {
+                const authorName =
+                  post.author?.username || 'anonymous';
+
+                return (
+                  <button
+                    type="button"
+                    key={post._id}
+                    className="dash-post-card"
+                    onClick={() => onSelectPost(post._id)}
+                  >
+                    <div className="dash-post-meta">
+                      <div className="dash-post-author">
+                        <div
+                          className="dash-mini-avatar"
+                          style={{
+                            background: getAvatarColor(authorName),
+                            color: 'var(--ink)',
+                          }}
+                        >
+                          {getInitials(authorName)}
+                        </div>
+
+                        <span className="dash-author-name">
+                          {authorName}
+                        </span>
                       </div>
-                      <span className="dash-author-name">{authorName}</span>
+
+                      <span className="dash-pts-tag">
+                        ✦ {post.author?.totalCredits ?? 0} pts
+                      </span>
                     </div>
-                    <span className="dash-pts-tag">
-                      {post.author?.totalCredits ?? 0} pts
-                    </span>
-                  </div>
-                </div>
-              );
-            })
+
+                    <div className="dash-post-title">
+                      {post.title}
+                    </div>
+
+                    <div className="dash-post-body">
+                      {post.body}
+                    </div>
+
+                    <div className="dash-post-footer">
+                      <span>Join discussion</span>
+                      <span
+                        className="dash-post-arrow"
+                        aria-hidden="true"
+                      >
+                        ↗
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           )}
-        </div>
+        </section>
       </div>
-    </div>
+
+      <footer className="dash-footer">
+        Made for curious minds.
+        <span aria-hidden="true"> ♡</span>
+      </footer>
+    </main>
   );
 };

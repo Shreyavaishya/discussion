@@ -5,6 +5,12 @@ import cors from 'cors';
 import authRoutes from './routes/auth.js';
 import forumRoutes from './routes/forum.js';
 import { CreditConfig } from './models/CreditConfig.js';
+import dns from 'node:dns';
+
+// Resolve MongoDB Atlas SRV records using Google DNS.
+if (process.env.NODE_ENV !== 'production') {
+  dns.setServers(['8.8.8.8', '8.8.4.4']);
+}
 
 dotenv.config();
 
