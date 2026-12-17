@@ -1,9 +1,14 @@
-
 import React, { useState } from 'react';
 import { apiRequest } from '../utils/api';
+import type { User } from '../types/user';
 
 interface AuthProps {
-  onAuthSuccess: (user: any, token: string) => void;
+  onAuthSuccess: (user: User, token: string) => void;
+}
+
+interface LoginResponse {
+  user: User;
+  token: string;
 }
 
 function AuthDoodle() {
@@ -136,7 +141,7 @@ export const Auth: React.FC<AuthProps> = ({
 
     try {
       if (isLogin) {
-        const data = await apiRequest('/auth/login', {
+        const data: LoginResponse  = await apiRequest('/auth/login', {
           method: 'POST',
           body: JSON.stringify({
             email: email.trim(),

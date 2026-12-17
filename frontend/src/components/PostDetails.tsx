@@ -101,29 +101,47 @@ export const PostDetails: React.FC<PostDetailsProps> = ({
   const [pendingAction, setPendingAction] =
     useState<string | null>(null);
 
-  const loadPostData = useCallback(async () => {
+    const loadPostData = useCallback(
+  async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+
     setLoadError('');
 
     try {
-      const res = await apiRequest(`/forum/posts/${postId}`);
-      setData(res);
+      const response: ThreadData = await apiRequest(
+        `/forum/posts/${postId}`,
+        { signal }
+      );
+
+      if (!signal?.aborted) {
+        setData(response);
+      }
     } catch (err: unknown) {
-      setLoadError(getErrorMessage(err));
+      if (!signal?.aborted) {
+        setLoadError(getErrorMessage(err));
+      }
     } finally {
-      setIsLoading(false);
+      if (!signal?.aborted) {
+        setIsLoading(false);
+      }
     }
-  }, [postId]);
+  },
+  [postId]
+);
 
-  useEffect(() => {
-    setIsLoading(true);
-    setData(null);
-    setCommentInput('');
-    setReplyInput('');
-    setReplyTargetId(null);
-    setActionError('');
+useEffect(() => {
+  const controller = new AbortController();
 
-    void loadPostData();
-  }, [loadPostData]);
+  void Promise.resolve().then(() => {
+    if (!controller.signal.aborted) {
+      void loadPostData(controller.signal);
+    }
+  });
+
+  return () => {
+    controller.abort();
+  };
+}, [loadPostData]);
 
   const handleAddRootComment = async (
     e: React.FormEvent

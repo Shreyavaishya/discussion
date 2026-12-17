@@ -1,15 +1,30 @@
-
-import { useState, useEffect } from 'react';
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef
+} from 'react';
 import { Auth } from './components/Auth';
 import { Dashboard } from './components/Dashboard';
 import { PostDetails } from './components/PostDetails';
+import { ProfileMenu } from './components/ProfileMenu';
+import { ThemePicker } from './components/ThemePicker';
 import {
-  ThemePicker,
   THEMES,
-  type Theme,
-} from './components/ThemePicker';
+  type Theme
+} from './config/themes';
+import type { User } from './types/user';
+import {
+  apiRequest,
+  SESSION_EXPIRED_EVENT
+} from './utils/api';
 
 const THEME_KEY = 'discussion-theme';
+const CREDIT_REFRESH_INTERVAL = 30_000;
+
+interface CurrentUserResponse {
+  user: User;
+}
 
 function getSavedTheme(): Theme {
   try {
@@ -23,16 +38,59 @@ function getSavedTheme(): Theme {
   }
 }
 
+function isValidUser(value: unknown): value is User {
+  if (
+    typeof value !== 'object' ||
+    value === null
+  ) {
+    return false;
+  }
+
+  const candidate = value as Partial<User>;
+
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.username === 'string' &&
+    typeof candidate.totalCredits === 'number' &&
+    Number.isFinite(candidate.totalCredits)
+  );
+}
+
+function getSavedUser(): User | null {
+  try {
+    const savedUser = localStorage.getItem('user');
+    const token = localStorage.getItem('token');
+
+    if (!savedUser || !token) {
+      return null;
+    }
+
+    const parsedUser: unknown = JSON.parse(savedUser);
+
+    return isValidUser(parsedUser)
+      ? parsedUser
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function App() {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(getSavedUser);
 
   const [selectedPostId, setSelectedPostId] =
     useState<string | null>(null);
 
-  const [loading, setLoading] = useState(true);
-
   const [theme, setTheme] =
     useState<Theme>(getSavedTheme);
+
+  const refreshTokenRef = useRef<string | null>(null);
+
+  const userId = user?.id;
+
+  // --------------------------------------------------
+  // THEME MANAGEMENT
+  // --------------------------------------------------
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -54,23 +112,165 @@ function App() {
     }
   }, [theme]);
 
-  useEffect(() => {
-    try {
-      const savedUser = localStorage.getItem('user');
-      const token = localStorage.getItem('token');
+  // --------------------------------------------------
+  // LOGOUT
+  // --------------------------------------------------
 
-      if (savedUser && token) {
-        setUser(JSON.parse(savedUser));
+  const handleLogout = useCallback(() => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+
+    refreshTokenRef.current = null;
+
+    setUser(null);
+    setSelectedPostId(null);
+  }, []);
+
+  // --------------------------------------------------
+  // REFRESH CURRENT USER AND CREDITS
+  // --------------------------------------------------
+
+  const refreshUser = useCallback(async () => {
+    const token = localStorage.getItem('token');
+
+    if (!token) return;
+
+    // Prevent duplicate requests for the same session.
+    if (refreshTokenRef.current === token) {
+      return;
+    }
+
+    refreshTokenRef.current = token;
+
+    try {
+      const data: CurrentUserResponse =
+        await apiRequest('/auth/me', {
+          cache: 'no-store'
+        });
+
+      // Ignore responses from an old session.
+      if (localStorage.getItem('token') !== token) {
+        return;
       }
+
+      if (!isValidUser(data.user)) {
+        return;
+      }
+
+      const updatedUser = data.user;
+
+      localStorage.setItem(
+        'user',
+        JSON.stringify(updatedUser)
+      );
+
+      setUser((previousUser) => {
+        if (
+          previousUser?.id === updatedUser.id &&
+          previousUser.username === updatedUser.username &&
+          previousUser.totalCredits === updatedUser.totalCredits
+        ) {
+          return previousUser;
+        }
+
+        return updatedUser;
+      });
     } catch {
-      setUser(null);
+      // Temporary network errors should not log users out.
+      // Invalid sessions are handled by apiRequest.
     } finally {
-      setLoading(false);
+      if (refreshTokenRef.current === token) {
+        refreshTokenRef.current = null;
+      }
     }
   }, []);
 
+  // --------------------------------------------------
+  // HANDLE EXPIRED SESSIONS
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      handleLogout();
+    };
+
+    window.addEventListener(
+      SESSION_EXPIRED_EVENT,
+      handleSessionExpired
+    );
+
+    return () => {
+      window.removeEventListener(
+        SESSION_EXPIRED_EVENT,
+        handleSessionExpired
+      );
+    };
+  }, [handleLogout]);
+
+  // --------------------------------------------------
+  // RESTORE EXISTING SESSION
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (!userId) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    }
+  }, [userId]);
+
+  // --------------------------------------------------
+  // AUTOMATIC CREDIT SYNCHRONIZATION
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (!userId) return;
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshUser();
+      }
+    };
+
+    const intervalId = window.setInterval(
+      refreshWhenVisible,
+      CREDIT_REFRESH_INTERVAL
+    );
+
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('online', refreshWhenVisible);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.removeEventListener('online', refreshWhenVisible);
+    };
+  }, [userId, refreshUser]);
+
+  // Refresh after login, session restoration, and navigation.
+  useEffect(() => {
+    if (!userId) return;
+
+    const controller = new AbortController();
+
+    void Promise.resolve().then(() => {
+      if (!controller.signal.aborted) {
+        void refreshUser();
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [selectedPostId, userId, refreshUser]);
+
+  // --------------------------------------------------
+  // LOGIN SUCCESS
+  // --------------------------------------------------
+
   const handleAuthSuccess = (
-    loggedInUser: any,
+    loggedInUser: User,
     token: string
   ) => {
     localStorage.setItem('token', token);
@@ -80,24 +280,15 @@ function App() {
       JSON.stringify(loggedInUser)
     );
 
+    refreshTokenRef.current = null;
+
+    setSelectedPostId(null);
     setUser(loggedInUser);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-
-    setUser(null);
-    setSelectedPostId(null);
-  };
-
-  if (loading) {
-    return (
-      <div className="app-loading">
-        Loading your little corner...
-      </div>
-    );
-  }
+  // --------------------------------------------------
+  // APPLICATION UI
+  // --------------------------------------------------
 
   return (
     <div className="app-root">
@@ -110,7 +301,7 @@ function App() {
           style={{
             border: 'none',
             background: 'transparent',
-            padding: 0,
+            padding: 0
           }}
         >
           <div className="app-navbar-icon">
@@ -182,9 +373,10 @@ function App() {
           )}
 
           {user && (
-            <div className="app-user-pill">
-              {user.username}
-            </div>
+            <ProfileMenu
+              user={user}
+              onLogout={handleLogout}
+            />
           )}
         </div>
       </header>
@@ -194,6 +386,7 @@ function App() {
           <Auth onAuthSuccess={handleAuthSuccess} />
         ) : selectedPostId ? (
           <PostDetails
+            key={selectedPostId}
             postId={selectedPostId}
             currentUserId={user.id}
             onBack={() => setSelectedPostId(null)}
@@ -201,7 +394,6 @@ function App() {
         ) : (
           <Dashboard
             user={user}
-            onLogout={handleLogout}
             onSelectPost={setSelectedPostId}
           />
         )}
@@ -211,4 +403,3 @@ function App() {
 }
 
 export default App;
-

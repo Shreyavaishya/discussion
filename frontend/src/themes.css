@@ -3406,3 +3406,792 @@ body,
     transition: none;
   }
 }
+
+/* =========================================
+   PHASE 5.2 - PROFILE DROPDOWN
+   ========================================= */
+
+.profile-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.app-navbar {
+  overflow: visible;
+  z-index: 50;
+}
+
+/* Profile trigger */
+
+.profile-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  max-width: 180px;
+  padding: 5px 9px 5px 5px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.profile-trigger:hover,
+.profile-trigger[aria-expanded="true"] {
+  background: var(--soft);
+}
+
+.profile-trigger:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+.profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.profile-trigger-name {
+  max-width: 95px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.profile-chevron {
+  flex-shrink: 0;
+  transition: transform 180ms ease;
+}
+
+.profile-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* Dropdown panel */
+
+.profile-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 100;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  box-shadow: 4px 4px 0 var(--ink);
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: top right;
+
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    visibility 180ms;
+}
+
+.profile-dropdown.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+/* Profile information */
+
+.profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.profile-avatar-large {
+  width: 46px;
+  height: 46px;
+  border-radius: 11px;
+  font-size: 17px;
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-heading-info {
+  min-width: 0;
+}
+
+.profile-name {
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.profile-description {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* Credit balance */
+
+.profile-credit-card {
+  padding: 15px;
+  background: var(--soft);
+  border: 1px solid var(--pattern);
+  border-radius: 10px;
+}
+
+.profile-credit-label {
+  margin-bottom: 9px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+
+.profile-credit-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+
+.profile-credit-value > span {
+  font-size: 19px;
+}
+
+.profile-credit-card p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.profile-divider {
+  margin: 16px 0 10px;
+  border-top: 1px dashed var(--pattern);
+}
+
+/* Sign out */
+
+.profile-logout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 10px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: left;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.profile-logout:hover {
+  background: var(--secondary);
+  border-color: var(--border);
+}
+
+.profile-logout-arrow {
+  margin-left: auto;
+  font-size: 15px;
+}
+
+/* Keyboard accessibility */
+
+.profile-trigger:focus-visible,
+.profile-logout:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Dashboard profile strip */
+
+.dash-profile-strip {
+  justify-content: flex-start;
+}
+
+/* Mobile layout */
+
+@media (max-width: 600px) {
+  .profile-trigger {
+    gap: 5px;
+    padding: 4px 6px;
+    min-height: 36px;
+  }
+
+  .profile-trigger-name {
+    display: none;
+  }
+
+  .profile-avatar {
+    width: 26px;
+    height: 26px;
+  }
+
+  .profile-avatar-large {
+    width: 44px;
+    height: 44px;
+  }
+
+  .profile-dropdown {
+    width: 260px;
+    padding: 16px;
+    right: 0;
+  }
+
+  .profile-credit-value {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-dropdown,
+  .profile-trigger,
+  .profile-chevron,
+  .profile-logout {
+    transition: none;
+  }
+}
+
+/* =========================================
+   PHASE 6.1 - ANIMATIONS & VISUAL POLISH
+   ========================================= */
+
+/* Smooth theme transitions */
+
+body,
+.app-navbar,
+.dash-welcome,
+.dash-panel,
+.dash-post-card,
+.auth-card,
+.pd-post-card,
+.pd-comment-box,
+.pd-responses-panel,
+.pd-comment-card,
+.profile-dropdown,
+.profile-credit-card {
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    color 220ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+/* Entrance animations */
+
+@keyframes discussion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dash-welcome {
+  animation: discussion-enter 280ms ease-out both;
+}
+
+.dash-panel {
+  animation: discussion-enter 320ms ease-out both;
+}
+
+.dash-post-card {
+  animation: discussion-enter 300ms ease-out both;
+}
+
+.dash-post-card:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.dash-post-card:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.dash-post-card:nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.dash-post-card:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+.pd-post-card {
+  animation: discussion-enter 280ms ease-out both;
+}
+
+.pd-comment-box {
+  animation: discussion-enter 320ms ease-out both;
+}
+
+.pd-responses-section {
+  animation: discussion-enter 350ms ease-out both;
+}
+
+/* Playful button interactions */
+
+.dash-publish-btn,
+.auth-submit,
+.pd-comment-submit,
+.pd-reply-submit,
+.profile-trigger {
+  transition:
+    transform 150ms ease,
+    background-color 180ms ease,
+    box-shadow 150ms ease;
+}
+
+.dash-publish-btn:not(:disabled):active,
+.auth-submit:not(:disabled):active,
+.pd-comment-submit:not(:disabled):active,
+.pd-reply-submit:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Hover effects only on hover-capable devices */
+
+@media (hover: hover) and (pointer: fine) {
+  .dash-post-card:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+
+  .dash-post-card:hover .dash-post-arrow {
+    transform: translate(2px, -2px);
+  }
+
+  .dash-post-arrow {
+    transition: transform 180ms ease;
+  }
+
+  .dash-welcome-doodle {
+    transition: transform 250ms ease;
+  }
+
+  .dash-welcome-doodle:hover {
+    transform: rotate(4deg) scale(1.04);
+  }
+}
+
+/* Text selection */
+
+::selection {
+  background: var(--secondary);
+  color: var(--ink);
+}
+
+/* Keyboard navigation */
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Theme-aware scrollbars */
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--pattern) var(--bg);
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--pattern);
+  border: 2px solid var(--bg);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* Prevent long content from overflowing */
+
+.dash-welcome-heading,
+.dash-username,
+.dash-author-name,
+.dash-post-title,
+.dash-post-body,
+.pd-post-title,
+.pd-post-body,
+.pd-comment-body,
+.pd-comment-author,
+.profile-name,
+.auth-heading,
+.auth-error,
+.auth-success {
+  overflow-wrap: anywhere;
+}
+
+.dash-layout,
+.dash-feed-col,
+.dash-panel,
+.dash-post-card,
+.dash-welcome-content,
+.dash-profile-info,
+.pd-comment-card,
+.pd-comment-node,
+.profile-heading-info {
+  min-width: 0;
+}
+
+/* Respect reduced-motion preferences */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================
+   PHASE 6.2 - RESPONSIVE POLISH
+   ========================================= */
+
+@media (max-width: 900px) {
+  .dash-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .dash-panel {
+    position: static;
+    width: 100%;
+  }
+
+  .dash-feed-col {
+    width: 100%;
+  }
+
+  .dash-textarea {
+    min-height: 100px;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-navbar {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .app-navbar-right {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .app-navbar-name {
+    font-size: 19px;
+  }
+
+  .app-navbar-brand {
+    flex-shrink: 0;
+  }
+
+  .app-back-btn {
+    display: none;
+  }
+
+  .dash-page {
+    width: 100%;
+    padding: 18px 14px 30px;
+  }
+
+  .dash-welcome {
+    padding: 20px;
+    border-radius: 13px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .dash-welcome-heading {
+    font-size: clamp(27px, 7vw, 36px);
+    letter-spacing: -0.8px;
+  }
+
+  .dash-welcome-description {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .dash-welcome-content {
+    max-width: 100%;
+  }
+
+  .dash-welcome-doodle {
+    display: none;
+  }
+
+  .dash-profile-strip {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .dash-credits-row {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .dash-panel {
+    padding: 18px;
+    border-radius: 12px;
+  }
+
+  .dash-feed-title {
+    font-size: 23px;
+  }
+
+  .dash-feed-header {
+    gap: 10px;
+  }
+
+  .dash-feed-count {
+    flex-shrink: 0;
+    font-size: 10px;
+  }
+
+  .dash-post-card {
+    padding: 16px;
+    border-radius: 11px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+
+  .dash-post-meta {
+    gap: 8px;
+  }
+
+  .dash-post-author {
+    min-width: 0;
+  }
+
+  .dash-pts-tag {
+    flex-shrink: 0;
+  }
+
+  .dash-post-title {
+    font-size: 17px;
+  }
+
+  .dash-post-body {
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .dash-input,
+  .pd-comment-input,
+  .pd-reply-input {
+    font-size: 16px;
+  }
+
+  /* Limit indentation for deep comment chains */
+
+  .pd-comment-children
+  .pd-comment-children:not(:empty) {
+    margin-left: 0;
+    padding-left: 5px;
+  }
+
+  .pd-comment-children
+  .pd-comment-children
+  .pd-comment-children:not(:empty) {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .pd-nested-comment > .pd-comment-card {
+    padding: 10px;
+  }
+
+  .profile-dropdown {
+    max-height: calc(100dvh - 90px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-navbar {
+    padding: 8px 10px;
+  }
+
+  .app-navbar-name {
+    font-size: 16px;
+  }
+
+  .app-navbar-right {
+    gap: 5px;
+  }
+
+  .dash-page {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .dash-welcome {
+    padding: 16px;
+  }
+
+  .dash-feed-title {
+    font-size: 20px;
+  }
+
+  .dash-credits-label {
+    display: none;
+  }
+
+  .profile-dropdown {
+    width: 240px;
+  }
+}
+
+/* =========================================
+   PHASE 6.3 - LOADING SKELETONS
+   ========================================= */
+
+.dash-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dash-skeleton-card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.dash-skeleton-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.skeleton {
+  background: var(--soft);
+  border-radius: 5px;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.skeleton-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--pattern);
+  border-radius: 8px;
+}
+
+.skeleton-name {
+  width: 90px;
+  height: 11px;
+}
+
+.skeleton-points {
+  width: 45px;
+  height: 20px;
+  margin-left: auto;
+  border-radius: 20px;
+}
+
+.skeleton-title {
+  width: 70%;
+  height: 19px;
+  margin-bottom: 15px;
+  background: var(--pattern);
+}
+
+.skeleton-line {
+  width: 95%;
+  height: 10px;
+  margin-bottom: 9px;
+}
+
+.skeleton-line-short {
+  width: 55%;
+  height: 10px;
+}
+
+.dash-skeleton-footer {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--pattern);
+}
+
+.skeleton-link {
+  width: 90px;
+  height: 10px;
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% {
+    opacity: 0.55;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 600px) {
+  .dash-skeleton-card {
+    padding: 16px;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

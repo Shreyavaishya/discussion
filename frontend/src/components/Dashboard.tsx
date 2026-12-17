@@ -8,7 +8,6 @@ interface DashboardProps {
     username: string;
     totalCredits: number;
   };
-  onLogout: () => void;
   onSelectPost: (postId: string) => void;
 }
 
@@ -102,7 +101,6 @@ const WelcomeDoodle = () => (
 
 export const Dashboard: React.FC<DashboardProps> = ({
   user,
-  onLogout,
   onSelectPost,
 }) => {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -113,23 +111,48 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [isPublishing, setIsPublishing] = useState(false);
 
-  const fetchPosts = useCallback(async () => {
+ const fetchPosts = useCallback(
+  async (signal?: AbortSignal) => {
+    if (signal?.aborted) return;
+
     setIsLoading(true);
     setFeedError('');
 
     try {
-      const data = await apiRequest('/forum/posts');
-      setPosts(data);
-    } catch (err: unknown) {
-      setFeedError(getErrorMessage(err));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+      const data: Post[] = await apiRequest(
+        '/forum/posts',
+        { signal }
+      );
 
-  useEffect(() => {
-    void fetchPosts();
-  }, [fetchPosts]);
+      if (!signal?.aborted) {
+        setPosts(data);
+      }
+    } catch (err: unknown) {
+      if (!signal?.aborted) {
+        setFeedError(getErrorMessage(err));
+      }
+    } finally {
+      if (!signal?.aborted) {
+        setIsLoading(false);
+      }
+    }
+  },
+  []
+);
+
+useEffect(() => {
+  const controller = new AbortController();
+
+  void Promise.resolve().then(() => {
+    if (!controller.signal.aborted) {
+      void fetchPosts(controller.signal);
+    }
+  });
+
+  return () => {
+    controller.abort();
+  };
+}, [fetchPosts]);
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,15 +239,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            className="dash-logout-btn"
-            onClick={onLogout}
-          >
-            Sign out
-            <span aria-hidden="true">↗</span>
-          </button>
         </div>
       </section>
 
@@ -358,14 +372,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </header>
 
           {isLoading ? (
-            <div
-              className="dash-empty-state"
+             <div
+              className="dash-skeleton-list"
               role="status"
+              aria-label="Loading conversations"
             >
-              <span className="dash-state-icon" aria-hidden="true">
-                ✳
-              </span>
-              <p>Loading conversations...</p>
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="dash-skeleton-card"
+                  aria-hidden="true"
+                >
+                  <div className="dash-skeleton-meta">
+                    <div className="skeleton skeleton-avatar" />
+                    <div className="skeleton skeleton-name" />
+                    <div className="skeleton skeleton-points" />
+                  </div>
+
+                  <div className="skeleton skeleton-title" />
+                  <div className="skeleton skeleton-line" />
+                  <div className="skeleton skeleton-line-short" />
+
+                  <div className="dash-skeleton-footer">
+                    <div className="skeleton skeleton-link" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : feedError ? (
             <div className="dash-empty-state" role="alert">
