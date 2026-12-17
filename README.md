@@ -4,6 +4,8 @@ A playful, cozy community forum for random thoughts, silly questions, meaningful
 
 Discussion brings a little personality back to the internet through colorful themes, threaded conversations, and a community-driven credit system.
 
+🌐 **Live Demo:** [Discussion](https://discussioncorner.vercel.app/)
+
 ## ✨ Features
 
 ### 💬 Community Discussions
